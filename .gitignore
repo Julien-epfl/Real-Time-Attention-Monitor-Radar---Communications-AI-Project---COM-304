@@ -1,0 +1,11 @@
+*.DS_Store
+.env
+.env.*
+.claude/
+tmp/
+
+# Large binary data files — keep local only
+data/
+*.bin
+*.pkl
+*.npy

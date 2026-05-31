@@ -1,0 +1,26 @@
+Plot generation log — 2026-04-21 14:18:35.223131
+============================================================
+
+[skip] attentive/sitting_still_rep01  (all plots exist — use --force to redo)
+[skip] attentive/sitting_still_rep08  (all plots exist — use --force to redo)
+[skip] attentive/sitting_still_rep15  (all plots exist — use --force to redo)
+[skip] attentive/writing_rep01  (all plots exist — use --force to redo)
+[skip] attentive/writing_rep08  (all plots exist — use --force to redo)
+[skip] attentive/writing_rep15  (all plots exist — use --force to redo)
+[skip] distracted/fidgeting_rep01  (all plots exist — use --force to redo)
+[skip] distracted/fidgeting_rep08  (all plots exist — use --force to redo)
+[skip] distracted/fidgeting_rep15  (all plots exist — use --force to redo)
+[skip] distracted/head_nodding_rep01  (all plots exist — use --force to redo)
+[skip] distracted/head_nodding_rep08  (all plots exist — use --force to redo)
+[skip] distracted/head_nodding_rep15  (all plots exist — use --force to redo)
+[skip] distracted/phone_rep01  (all plots exist — use --force to redo)
+[skip] distracted/phone_rep08  (all plots exist — use --force to redo)
+[skip] distracted/phone_rep15  (all plots exist — use --force to redo)
+[skip] active/hand_raising_rep01  (all plots exist — use --force to redo)
+[skip] active/hand_raising_rep08  (all plots exist — use --force to redo)
+[skip] active/hand_raising_rep15  (all plots exist — use --force to redo)
+[skip] active/standing_up_rep01  (all plots exist — use --force to redo)
+[skip] active/standing_up_rep08  (all plots exist — use --force to redo)
+[skip] active/standing_up_rep15  (all plots exist — use --force to redo)
+
+Total elapsed: 0.0s

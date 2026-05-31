@@ -1,0 +1,1378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Radar Attention Monitor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #07090b;
+  --bg-1: #0c1015;
+  --bg-2: #11161c;
+  --panel: #0d1218;
+  --panel-2: #0a0e13;
+  --border: #1a232e;
+  --border-2: #243040;
+  --border-strong: #2f3e51;
+  --text: #d8e2ee;
+  --text-mute: #8593a4;
+  --text-dim: #4e5b6c;
+  --accent: oklch(0.78 0.14 220);
+  --warn: oklch(0.80 0.16 65);
+  --good: oklch(0.82 0.18 145);
+  --grid-line: rgba(180, 200, 220, 0.10);
+
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans: "Inter Tight", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); }
+body {
+  background:
+    radial-gradient(1200px 800px at 75% -10%, rgba(60, 100, 150, 0.06), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(80, 120, 80, 0.04), transparent 60%),
+    var(--bg);
+  font-feature-settings: "ss01", "cv11";
+  letter-spacing: 0.005em;
+  overflow: hidden;
+}
+
+#root { height: 100%; }
+
+.dashboard {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  width: 100%;
+}
+
+/* ── Top bar ───────────────────────────────────────────────────────────────── */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,0)) ,
+    var(--bg-1);
+  gap: 20px;
+  min-height: 56px;
+}
+.topbar-l { display: flex; align-items: center; gap: 12px; }
+.logo {
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border: 1px solid var(--border-2);
+  background: var(--panel);
+  color: var(--accent);
+  position: relative;
+}
+.logo::before {
+  content: "";
+  position: absolute; inset: -1px;
+  background: radial-gradient(circle at center, var(--accent) 0, transparent 70%);
+  opacity: 0.10;
+  pointer-events: none;
+}
+.title-main {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.title-sub {
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.topbar-c { display: flex; justify-content: center; }
+.fps-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-mute);
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  letter-spacing: 0.04em;
+}
+.fps-line b { color: var(--text); font-weight: 500; }
+.fps-line .dot {
+  width: 7px; height: 7px;
+  background: var(--good);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.4), 0 0 10px var(--good);
+  animation: blink 2s infinite;
+}
+@keyframes blink {
+  0%, 70% { opacity: 1; }
+  85%, 100% { opacity: 0.35; }
+}
+.fps-line .sep { color: var(--text-dim); opacity: .5; }
+
+.topbar-r { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.topbar-clock {
+  display: flex; align-items: baseline; gap: 8px;
+  border: 1px solid var(--border); padding: 6px 10px;
+  background: var(--panel-2);
+}
+.topbar-clock-lbl {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.topbar-clock-val {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  letter-spacing: 0.05em;
+}
+.topbar-btns { display: flex; gap: 0; }
+.ico-btn {
+  appearance: none;
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-right-width: 0;
+  color: var(--text-mute);
+  cursor: pointer;
+  transition: 80ms;
+}
+.ico-btn:last-child { border-right-width: 1px; }
+.ico-btn:hover { color: var(--text); background: var(--panel); }
+.ico-btn:last-child:hover { color: oklch(0.78 0.16 30); }
+
+/* ── Grid ──────────────────────────────────────────────────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 10px;
+  padding: 10px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── Panel chrome ──────────────────────────────────────────────────────────── */
+.panel {
+  display: flex; flex-direction: column;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.012), transparent 30%),
+    var(--panel);
+  border: 1px solid var(--border);
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.panel::before {
+  content: "";
+  position: absolute;
+  top: -1px; left: -1px;
+  width: 12px; height: 12px;
+  border-top: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
+  pointer-events: none;
+}
+.panel::after {
+  content: "";
+  position: absolute;
+  bottom: -1px; right: -1px;
+  width: 12px; height: 12px;
+  border-bottom: 1px solid var(--border-strong);
+  border-right: 1px solid var(--border-strong);
+  pointer-events: none;
+}
+
+.panel-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.018), rgba(255,255,255,0));
+  flex-shrink: 0;
+}
+.panel-hd-l { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.panel-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+  padding: 2px 6px;
+  border: 1px solid var(--border-2);
+}
+.panel-title {
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel-badge {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--text-mute);
+  padding: 2px 7px;
+  border: 1px solid var(--border-2);
+  background: var(--panel-2);
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 10px;
+}
+.panel-axes {
+  display: grid;
+  grid-template-columns: 32px 1fr 18px;
+  grid-template-rows: 1fr 18px;
+  width: 100%; height: 100%;
+  gap: 0;
+}
+.ax-y {
+  grid-column: 1; grid-row: 1;
+  display: flex; flex-direction: column; justify-content: space-between;
+  font-family: var(--mono); font-size: 9.5px; color: var(--text-dim);
+  padding-right: 6px; text-align: right;
+  letter-spacing: 0.04em;
+}
+.ax-x {
+  grid-column: 2; grid-row: 2;
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 9.5px; color: var(--text-dim);
+  padding-top: 5px;
+  letter-spacing: 0.04em;
+}
+.panel-canvas-wrap {
+  grid-column: 2; grid-row: 1;
+  position: relative;
+  min-width: 0; min-height: 0;
+  border: 1px solid var(--border);
+  background: #000;
+  overflow: hidden;
+}
+.cbar {
+  grid-column: 3; grid-row: 1;
+  display: flex; align-items: stretch; gap: 4px;
+  padding-left: 6px;
+}
+.cbar-ticks {
+  display: flex; flex-direction: column; justify-content: space-between;
+  font-family: var(--mono); font-size: 9px; color: var(--text-dim);
+  letter-spacing: 0.04em;
+}
+
+/* canvas heatmap */
+.hm {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+
+/* gridlines overlay */
+.grid-overlay {
+  position: absolute; inset: 0;
+  pointer-events: none;
+}
+.no-grid .grid-overlay { display: none; }
+.gv {
+  position: absolute; top: 0; bottom: 0;
+  width: 1px; background: var(--grid-line);
+}
+.gh {
+  position: absolute; left: 0; right: 0;
+  height: 1px; background: var(--grid-line);
+}
+
+/* boresight + target crosshair */
+.xhair {
+  position: absolute; inset: 0;
+  pointer-events: none;
+  --xh-x: 50%; --xh-y: 50%;
+}
+.no-xhair .xhair { display: none; }
+.xhair i:nth-child(1) {
+  position: absolute; left: var(--xh-x); top: 0; bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,.5) calc(var(--xh-y)), transparent);
+}
+.xhair i:nth-child(2) {
+  position: absolute; top: var(--xh-y); left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.5) calc(var(--xh-x)), transparent);
+}
+.xhair::after {
+  content: "";
+  position: absolute;
+  left: var(--xh-x); top: var(--xh-y);
+  width: 12px; height: 12px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 8px rgba(255,255,255,.6);
+  background: transparent;
+}
+
+/* horizontal dashed peak/zero line */
+.dash-line {
+  position: absolute; left: 0; right: 0;
+  height: 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.8);
+  pointer-events: none;
+  transition: top 200ms ease-out;
+}
+.dash-line-0 {
+  border-top-color: rgba(255, 255, 255, 0.55);
+}
+
+/* corner ticks on each canvas wrap */
+.panel-canvas-wrap::before,
+.panel-canvas-wrap::after {
+  content: "";
+  position: absolute;
+  width: 5px; height: 5px;
+  border-color: rgba(255,255,255,.4);
+  pointer-events: none;
+}
+.panel-canvas-wrap::before {
+  top: 3px; left: 3px;
+  border-top: 1px solid; border-left: 1px solid;
+}
+.panel-canvas-wrap::after {
+  bottom: 3px; right: 3px;
+  border-bottom: 1px solid; border-right: 1px solid;
+}
+
+/* ── Attention panel ──────────────────────────────────────────────────────── */
+.panel-cls .panel-body { padding: 0; flex-direction: column; }
+.cls-body {
+  display: grid;
+  grid-template-rows: minmax(160px, 1fr) auto auto auto;
+  height: 100%;
+  gap: 0;
+  padding: 16px 16px 14px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cls-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.cls-ring {
+  position: relative;
+  width: min(220px, 100%);
+  aspect-ratio: 1;
+  display: grid; place-items: center;
+  container-type: size;
+}
+.cls-ring::before,
+.cls-ring::after {
+  content: ""; position: absolute; inset: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklch, var(--c) 30%, transparent);
+}
+.cls-ring::after {
+  inset: 14px;
+  border-color: color-mix(in oklch, var(--c) 50%, transparent);
+}
+.cls-ring-pulse {
+  position: absolute; inset: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--c);
+  box-shadow: 0 0 30px color-mix(in oklch, var(--c) 40%, transparent),
+              inset 0 0 30px color-mix(in oklch, var(--c) 18%, transparent);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: .9; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+.cls-ring-inner {
+  position: relative;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 4px;
+  z-index: 2;
+}
+.cls-label {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: clamp(20px, 14cqi, 32px);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 20px currentColor;
+  line-height: 1;
+}
+.cls-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-mute);
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+}
+
+.cls-conf {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-top: 10px;
+}
+.cls-conf-row {
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 10px;
+  color: var(--text-dim); letter-spacing: 0.1em;
+}
+.cls-conf-row :last-child { font-weight: 600; font-size: 12px; letter-spacing: 0.04em; }
+.cls-conf-bar {
+  position: relative;
+  height: 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+}
+.cls-conf-fill {
+  height: 100%;
+  transition: width 250ms ease, background 250ms ease;
+  box-shadow: 0 0 10px currentColor;
+}
+.cls-conf-thresh {
+  position: absolute; top: -2px; bottom: -2px;
+  width: 1px;
+  background: rgba(255,255,255,.4);
+}
+.cls-conf-thresh span {
+  position: absolute; top: -12px; left: -4px;
+  font-family: var(--mono); font-size: 9px;
+  color: var(--text-dim);
+}
+
+.cls-timeline {
+  margin-top: 14px;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.cls-timeline-hd, .cls-timeline-ft {
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 9px; color: var(--text-dim);
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.cls-timeline-row {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 2px;
+  height: 22px;
+}
+.tl-blk {
+  height: 100%;
+  border: 1px solid rgba(255,255,255,.03);
+  transition: background 300ms;
+}
+.tl-blk-empty {
+  background: var(--panel-2);
+  border: 1px dashed var(--border);
+}
+
+.cls-legend {
+  display: flex; gap: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.cls-leg {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 9.5px;
+  color: var(--text-mute);
+  letter-spacing: 0.06em;
+}
+.cls-leg-dot {
+  width: 8px; height: 8px;
+  box-shadow: 0 0 8px currentColor;
+}
+
+/* ── Status bar ──────────────────────────────────────────────────────────── */
+.statusbar {
+  display: flex; align-items: center;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-1);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.04em;
+  min-height: 30px;
+  gap: 14px;
+}
+.sb-grp { display: flex; gap: 7px; align-items: baseline; }
+.sb-k { color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+.sb-v { color: var(--text-mute); }
+.sb-sep { width: 1px; height: 14px; background: var(--border); display: inline-block; }
+.sb-grow { flex: 1; }
+.sb-grp-r .sb-v { color: var(--text); }
+
+/* scanline overlay on heatmaps for atmosphere */
+.panel-canvas-wrap > .hm + .grid-overlay::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: repeating-linear-gradient(180deg, transparent 0, transparent 2px, rgba(0,0,0,.08) 3px);
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<!-- ── Colormaps ─────────────────────────────────────────────────────────── -->
+<script>
+const INFERNO = [
+  [0,0,3],[2,1,12],[6,3,23],[11,5,36],[17,7,49],[23,10,62],[30,12,75],[37,12,88],
+  [45,11,102],[53,9,114],[62,8,125],[70,8,131],[78,9,136],[85,11,140],[92,14,143],[99,17,144],
+  [106,20,146],[113,23,147],[120,26,148],[127,29,148],[134,32,148],[141,35,148],[148,38,148],[155,41,147],
+  [162,44,146],[169,47,144],[176,50,142],[182,54,139],[188,58,135],[194,62,131],[200,67,127],[206,72,122],
+  [211,77,117],[216,82,112],[221,88,107],[225,94,102],[229,101,96],[233,108,90],[236,116,85],[239,124,79],
+  [241,132,74],[243,141,68],[244,150,63],[246,159,58],[247,169,54],[247,178,50],[247,188,47],[247,198,45],
+  [246,208,45],[245,218,47],[244,228,52],[243,238,60],[242,247,72],[244,252,87],[247,255,108],[251,255,128],
+  [253,255,148],[254,255,167],[254,255,186],[254,255,204],[253,255,219],[252,255,232],[252,255,243],[252,255,252],
+];
+const VIRIDIS = [
+  [68,1,84],[71,7,93],[72,14,101],[72,21,108],[72,28,116],[71,35,122],[70,42,128],[68,49,133],
+  [66,55,138],[63,62,142],[60,68,145],[57,75,148],[54,81,151],[51,87,153],[48,93,154],[45,99,155],
+  [43,105,156],[40,110,157],[38,116,157],[36,121,158],[34,127,158],[32,132,158],[30,138,157],[29,143,156],
+  [28,148,155],[28,154,153],[28,159,151],[29,164,148],[31,170,145],[34,175,141],[39,180,137],[46,185,132],
+  [54,190,127],[64,194,121],[75,198,115],[87,202,108],[100,205,100],[114,208,92],[128,210,83],[143,212,74],
+  [158,213,65],[173,213,57],[187,213,49],[201,213,42],[214,212,38],[225,212,36],[235,212,38],[243,212,43],
+  [248,213,50],[252,215,59],[253,219,67],[253,222,75],[253,226,82],[252,230,89],[252,234,94],[251,239,99],
+  [251,243,103],[251,247,107],[252,250,110],[252,253,113],[253,254,116],[253,254,119],[253,255,122],[253,255,124],
+];
+const PLASMA = [
+  [13,8,135],[26,6,141],[37,4,147],[48,3,153],[58,3,158],[68,2,163],[77,1,167],[87,0,171],
+  [96,0,174],[106,0,176],[115,1,178],[124,3,178],[133,7,178],[142,12,176],[150,18,174],[158,24,170],
+  [166,30,165],[173,36,160],[180,42,154],[187,49,147],[193,55,140],[199,62,134],[205,68,127],[210,75,120],
+  [216,82,114],[221,88,107],[225,95,101],[230,102,94],[233,109,88],[237,116,82],[240,124,76],[243,131,70],
+  [245,139,65],[247,147,60],[249,155,55],[250,163,51],[251,171,47],[251,179,44],[251,188,42],[251,196,40],
+  [250,205,39],[249,213,39],[247,221,40],[245,229,41],[243,237,43],[241,244,46],[239,251,50],[238,253,57],
+  [240,253,67],[242,253,79],[244,253,92],[246,253,107],[248,253,122],[249,253,138],[250,253,153],[251,253,168],
+  [251,253,183],[252,253,196],[252,253,209],[252,253,220],[252,253,230],[252,253,238],[252,253,245],[252,253,250],
+];
+
+function sampleLUT(lut, t) {
+  if (t <= 0) return lut[0];
+  if (t >= 1) return lut[lut.length - 1];
+  const x = t * (lut.length - 1);
+  const i = Math.floor(x);
+  const f = x - i;
+  const a = lut[i], b = lut[i + 1];
+  return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f];
+}
+
+window.COLORMAPS = { inferno: INFERNO, viridis: VIRIDIS, plasma: PLASMA };
+window.sampleLUT = sampleLUT;
+</script>
+
+<!-- ── Tweaks panel ──────────────────────────────────────────────────────── -->
+<script type="text/babel">
+const __TWEAKS_STYLE = `
+  .twk-panel{position:fixed;right:16px;bottom:16px;z-index:2147483646;width:280px;
+    max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+    background:rgba(250,249,247,.78);color:#29261b;
+    -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+    border:.5px solid rgba(255,255,255,.6);border-radius:14px;
+    box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 12px 40px rgba(0,0,0,.18);
+    font:11.5px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;overflow:hidden}
+  .twk-hd{display:flex;align-items:center;justify-content:space-between;
+    padding:10px 8px 10px 14px;cursor:move;user-select:none}
+  .twk-hd b{font-size:12px;font-weight:600;letter-spacing:.01em}
+  .twk-x{appearance:none;border:0;background:transparent;color:rgba(41,38,27,.55);
+    width:22px;height:22px;border-radius:6px;cursor:default;font-size:13px;line-height:1}
+  .twk-x:hover{background:rgba(0,0,0,.06);color:#29261b}
+  .twk-body{padding:2px 14px 14px;display:flex;flex-direction:column;gap:10px;
+    overflow-y:auto;overflow-x:hidden;min-height:0;
+    scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent}
+  .twk-row{display:flex;flex-direction:column;gap:5px}
+  .twk-row-h{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .twk-lbl{display:flex;justify-content:space-between;align-items:baseline;color:rgba(41,38,27,.72)}
+  .twk-lbl>span:first-child{font-weight:500}
+  .twk-sect{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+    color:rgba(41,38,27,.45);padding:10px 0 0}
+  .twk-sect:first-child{padding-top:0}
+  .twk-field{appearance:none;box-sizing:border-box;width:100%;min-width:0;height:26px;padding:0 8px;
+    border:.5px solid rgba(0,0,0,.1);border-radius:7px;
+    background:rgba(255,255,255,.6);color:inherit;font:inherit;outline:none}
+  select.twk-field{padding-right:22px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path fill='rgba(0,0,0,.5)' d='M0 0h10L5 6z'/></svg>");
+    background-repeat:no-repeat;background-position:right 8px center}
+  .twk-seg{position:relative;display:flex;padding:2px;border-radius:8px;
+    background:rgba(0,0,0,.06);user-select:none}
+  .twk-seg-thumb{position:absolute;top:2px;bottom:2px;border-radius:6px;
+    background:rgba(255,255,255,.9);box-shadow:0 1px 2px rgba(0,0,0,.12);
+    transition:left .15s cubic-bezier(.3,.7,.4,1),width .15s}
+  .twk-seg button{appearance:none;position:relative;z-index:1;flex:1;border:0;
+    background:transparent;color:inherit;font:inherit;font-weight:500;min-height:22px;
+    border-radius:6px;cursor:default;padding:4px 6px;line-height:1.2}
+  .twk-toggle{position:relative;width:32px;height:18px;border:0;border-radius:999px;
+    background:rgba(0,0,0,.15);transition:background .15s;cursor:default;padding:0}
+  .twk-toggle[data-on="1"]{background:#34c759}
+  .twk-toggle i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+  .twk-toggle[data-on="1"] i{transform:translateX(14px)}
+`;
+
+function useTweaks(defaults) {
+  const [values, setValues] = React.useState(defaults);
+  const setTweak = React.useCallback((keyOrEdits, val) => {
+    const edits = typeof keyOrEdits === 'object' && keyOrEdits !== null
+      ? keyOrEdits : { [keyOrEdits]: val };
+    setValues((prev) => ({ ...prev, ...edits }));
+  }, []);
+  return [values, setTweak];
+}
+
+function TweaksPanel({ title = 'Tweaks', children }) {
+  const [open, setOpen] = React.useState(false);
+  const dragRef = React.useRef(null);
+  const offsetRef = React.useRef({ x: 16, y: 16 });
+  const PAD = 16;
+
+  React.useEffect(() => {
+    const onMsg = (e) => {
+      const t = e?.data?.type;
+      if (t === '__activate_edit_mode') setOpen(true);
+      else if (t === '__deactivate_edit_mode') setOpen(false);
+    };
+    window.addEventListener('message', onMsg);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  const onDragStart = (e) => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const r = panel.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    const startRight = window.innerWidth - r.right;
+    const startBottom = window.innerHeight - r.bottom;
+    const move = (ev) => {
+      offsetRef.current = {
+        x: startRight - (ev.clientX - sx),
+        y: startBottom - (ev.clientY - sy),
+      };
+      panel.style.right = offsetRef.current.x + 'px';
+      panel.style.bottom = offsetRef.current.y + 'px';
+    };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  if (!open) return null;
+  return (
+    <>
+      <style>{__TWEAKS_STYLE}</style>
+      <div ref={dragRef} className="twk-panel"
+           style={{ right: offsetRef.current.x, bottom: offsetRef.current.y }}>
+        <div className="twk-hd" onMouseDown={onDragStart}>
+          <b>{title}</b>
+          <button className="twk-x" onMouseDown={(e) => e.stopPropagation()}
+                  onClick={() => { setOpen(false); window.parent.postMessage({ type: '__edit_mode_dismissed' }, '*'); }}>✕</button>
+        </div>
+        <div className="twk-body">{children}</div>
+      </div>
+    </>
+  );
+}
+
+function TweakSection({ label }) {
+  return <div className="twk-sect">{label}</div>;
+}
+
+function TweakRow({ label, children }) {
+  return (
+    <div className="twk-row">
+      <div className="twk-lbl"><span>{label}</span></div>
+      {children}
+    </div>
+  );
+}
+
+function TweakSelect({ label, value, options, onChange }) {
+  return (
+    <TweakRow label={label}>
+      <select className="twk-field" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => {
+          const v = typeof o === 'object' ? o.value : o;
+          const l = typeof o === 'object' ? o.label : o;
+          return <option key={v} value={v}>{l}</option>;
+        })}
+      </select>
+    </TweakRow>
+  );
+}
+
+function TweakToggle({ label, value, onChange }) {
+  return (
+    <div className="twk-row" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <div className="twk-lbl"><span>{label}</span></div>
+      <button type="button" className="twk-toggle" data-on={value ? '1' : '0'}
+              onClick={() => onChange(!value)}><i /></button>
+    </div>
+  );
+}
+
+function TweakRadio({ label, value, options, onChange }) {
+  const trackRef = React.useRef(null);
+  const opts = options.map((o) => (typeof o === 'object' ? o : { value: o, label: o }));
+  const idx = Math.max(0, opts.findIndex((o) => o.value === value));
+  const n = opts.length;
+
+  const segAt = (clientX) => {
+    const r = trackRef.current.getBoundingClientRect();
+    const inner = r.width - 4;
+    const i = Math.floor(((clientX - r.left - 2) / inner) * n);
+    return opts[Math.max(0, Math.min(n - 1, i))].value;
+  };
+
+  const onPointerDown = (e) => {
+    const v0 = segAt(e.clientX);
+    if (v0 !== value) onChange(v0);
+    const move = (ev) => { const v = segAt(ev.clientX); if (v !== value) onChange(v); };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  return (
+    <TweakRow label={label}>
+      <div ref={trackRef} role="radiogroup" onPointerDown={onPointerDown} className="twk-seg">
+        <div className="twk-seg-thumb"
+             style={{ left: `calc(2px + ${idx} * (100% - 4px) / ${n})`, width: `calc((100% - 4px) / ${n})` }} />
+        {opts.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={o.value === value}>{o.label}</button>
+        ))}
+      </div>
+    </TweakRow>
+  );
+}
+
+Object.assign(window, { useTweaks, TweaksPanel, TweakSection, TweakRow, TweakSelect, TweakToggle, TweakRadio });
+</script>
+
+<!-- ── Panels + Simulation ──────────────────────────────────────────────── -->
+<script type="text/babel">
+const { useEffect, useRef, useState } = React;
+
+const N_ANGLE = 181;
+const N_RANGE = 64;
+const N_DOPPLER = 64;
+const N_HIST = 100;
+const FPS = 20;
+const TICK_MS = 1000 / FPS;
+const MAX_RANGE_M = 2.0;
+const RANGE_RES = MAX_RANGE_M / N_RANGE;
+const DOPPLER_MAX_HZ = 250;
+const PRED_PERIOD = 25;
+const TIMELINE_SECONDS = 30;
+const N_TIMELINE = Math.ceil(TIMELINE_SECONDS / (PRED_PERIOD / FPS));
+
+// 6 fine-grained gesture classes (FIDGETING excluded from training)
+// Attentive family → greens, Active family → blues, Distracted family → warm
+const STATES = {
+  'SITTING STILL': { color: '#4ade80', dim: '#14532d' },
+  'WRITTING':      { color: '#86efac', dim: '#166534' },
+  'HAND RISING':   { color: '#60a5fa', dim: '#1e3a5f' },
+  'STADING UP':    { color: '#93c5fd', dim: '#1e3a5f' },
+  'HEAD NODDING':  { color: '#fbbf24', dim: '#713f12' },
+  'PHONE':         { color: '#fb923c', dim: '#7c2d12' },
+};
+// Corrected display names — internal keys must match model labels exactly
+const STATE_DISPLAY = {
+  'WRITTING':    'WRITING',
+  'HAND RISING': 'HAND RAISING',
+  'STADING UP':  'STANDING UP',
+};
+const displayName = (k) => STATE_DISPLAY[k] || k;
+
+function makeSim() {
+  return {
+    t: 0,
+    target: { r: 0.9, ang: -10, vr: 0.0, va: 0.0 },
+    rangeHist: new Float32Array(N_HIST * N_RANGE),
+    dopplerHist: new Float32Array(N_HIST * N_DOPPLER),
+    raMap: new Float32Array(N_ANGLE * N_RANGE),
+    state: 'SITTING STILL',
+    stateT: 0,
+    nextStateAt: 8 * FPS,
+    confidence: 0.92,
+    timeline: Array.from({ length: N_TIMELINE }, () => ({
+      state: 'SITTING STILL', confidence: 0.85 + Math.random() * 0.1, filled: false,
+    })),
+    peakRangeBin: 28,
+    framesProcessed: 0,
+  };
+}
+
+// Motion profile per gesture family
+const STATE_PROFILES = {
+  'SITTING STILL': { jitter: 0.005, dopplerSpread: 0.08, drift: 0.2 },
+  'WRITTING':      { jitter: 0.012, dopplerSpread: 0.15, drift: 0.6 },
+  'HAND RISING':   { jitter: 0.08,  dopplerSpread: 0.55, drift: 4.5 },
+  'STADING UP':    { jitter: 0.10,  dopplerSpread: 0.70, drift: 5.5 },
+  'HEAD NODDING':  { jitter: 0.025, dopplerSpread: 0.22, drift: 1.2 },
+  'PHONE':         { jitter: 0.018, dopplerSpread: 0.18, drift: 0.9 },
+};
+const STATE_ORDER = Object.keys(STATE_PROFILES);
+
+function stepSim(sim, forcedState) {
+  sim.t += 1;
+  sim.stateT += 1;
+  sim.framesProcessed += 1;
+
+  if (forcedState && forcedState !== 'AUTO') {
+    if (sim.state !== forcedState) { sim.state = forcedState; sim.stateT = 0; }
+  } else if (sim.stateT > sim.nextStateAt) {
+    const idx = STATE_ORDER.indexOf(sim.state);
+    sim.state = STATE_ORDER[(idx + 1) % STATE_ORDER.length];
+    sim.stateT = 0;
+    sim.nextStateAt = (6 + Math.random() * 6) * FPS;
+  }
+
+  const prof = STATE_PROFILES[sim.state] || STATE_PROFILES['SITTING STILL'];
+
+  sim.target.vr += (Math.random() - 0.5) * 0.002 * prof.drift;
+  sim.target.va += (Math.random() - 0.5) * 0.03 * prof.drift;
+  sim.target.vr *= 0.96;
+  sim.target.va *= 0.94;
+  sim.target.r += sim.target.vr + (Math.random() - 0.5) * prof.jitter;
+  sim.target.ang += sim.target.va + (Math.random() - 0.5) * prof.jitter * 30;
+  if (sim.target.r < 0.4) sim.target.r = 0.4;
+  if (sim.target.r > 1.7) sim.target.r = 1.7;
+  if (sim.target.ang < -55) sim.target.ang = -55;
+  if (sim.target.ang > 55) sim.target.ang = 55;
+
+  const targetRangeBin = Math.round(sim.target.r / RANGE_RES);
+  const targetAngleBin = Math.round(sim.target.ang + 90);
+  sim.peakRangeBin = targetRangeBin;
+
+  const sigR = 2.2, sigA = 10;
+  for (let r = 0; r < N_RANGE; r++) {
+    for (let a = 0; a < N_ANGLE; a++) {
+      let v = 0.05 + 0.18 * Math.exp(-((a - 90) ** 2) / 1800) * Math.exp(-r / 14);
+      v += Math.random() * 0.12;
+      const dr = (r - targetRangeBin) / sigR;
+      const da = (a - targetAngleBin) / sigA;
+      v += 0.95 * Math.exp(-(dr * dr + da * da));
+      v += 0.22 * Math.exp(-(dr * dr) / 4) * Math.cos((a - targetAngleBin) * 0.18) ** 2 * Math.exp(-Math.abs(a - targetAngleBin) / 40);
+      sim.raMap[r * N_ANGLE + a] = v;
+    }
+  }
+
+  const rangeCol = new Float32Array(N_RANGE);
+  for (let r = 0; r < N_RANGE; r++) {
+    let s = 0;
+    for (let a = 70; a < 111; a++) s += sim.raMap[r * N_ANGLE + a];
+    s = s / 40;
+    s += 0.6 * Math.exp(-((r - targetRangeBin) ** 2) / 4);
+    rangeCol[r] = s;
+  }
+  sim.rangeHist.copyWithin(0, N_RANGE);
+  for (let r = 0; r < N_RANGE; r++) sim.rangeHist[(N_HIST - 1) * N_RANGE + r] = rangeCol[r];
+
+  const dopplerCol = new Float32Array(N_DOPPLER);
+  const dopplerCenter = N_DOPPLER / 2;
+  const vDoppler = sim.target.vr * 18 + (Math.random() - 0.5) * prof.dopplerSpread * 6;
+  const peakBin = Math.max(2, Math.min(N_DOPPLER - 3, Math.round(dopplerCenter + vDoppler)));
+  const spread = prof.dopplerSpread * 6 + 1;
+  for (let d = 0; d < N_DOPPLER; d++) {
+    let v = 0.06 + Math.random() * 0.07;
+    v += 0.9 * Math.exp(-((d - peakBin) ** 2) / (spread * spread));
+    v += 0.15 * Math.exp(-((d - dopplerCenter) ** 2) / 4);
+    dopplerCol[d] = v;
+  }
+  sim.dopplerHist.copyWithin(0, N_DOPPLER);
+  for (let d = 0; d < N_DOPPLER; d++) sim.dopplerHist[(N_HIST - 1) * N_DOPPLER + d] = dopplerCol[d];
+
+  if (sim.t % PRED_PERIOD === 0) {
+    const ceilings = { 'SITTING STILL': 0.96, 'WRITTING': 0.91, 'HAND RISING': 0.94, 'STADING UP': 0.90, 'HEAD NODDING': 0.85, 'PHONE': 0.88 };
+    const ceiling = ceilings[sim.state] ?? 0.88;
+    sim.confidence = ceiling - Math.random() * 0.14;
+    sim.timeline.shift();
+    sim.timeline.push({ state: sim.state, confidence: sim.confidence, filled: true });
+  } else {
+    sim.confidence = sim.confidence * 0.92 + (sim.confidence + (Math.random() - 0.5) * 0.04) * 0.08;
+  }
+}
+
+function renderScrollingPanel(canvas, data, cols, rows, cmap) {
+  if (!canvas) return;
+  if (canvas.width !== cols) canvas.width = cols;
+  if (canvas.height !== rows) canvas.height = rows;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < data.length; i++) { if (data[i] < lo) lo = data[i]; if (data[i] > hi) hi = data[i]; }
+  const range = (hi - lo) || 1;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(cols, rows);
+  const lut = window.COLORMAPS[cmap];
+  for (let y = 0; y < rows; y++) {
+    const srcRow = rows - 1 - y;
+    for (let x = 0; x < cols; x++) {
+      const v = data[x * rows + srcRow];
+      const t = Math.max(0, Math.min(1, (v - lo) / range));
+      const c = window.sampleLUT(lut, t);
+      const idx = (y * cols + x) * 4;
+      img.data[idx] = c[0]; img.data[idx+1] = c[1]; img.data[idx+2] = c[2]; img.data[idx+3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function Colorbar({ cmap, lo, hi }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    c.width = 1; c.height = 64;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(1, 64);
+    const lut = window.COLORMAPS[cmap];
+    for (let i = 0; i < 64; i++) {
+      const col = window.sampleLUT(lut, 1 - i / 63);
+      const idx = i * 4;
+      img.data[idx] = col[0]; img.data[idx+1] = col[1]; img.data[idx+2] = col[2]; img.data[idx+3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, [cmap]);
+  return (
+    <div className="cbar">
+      <canvas ref={ref} style={{ width: 8, height: '100%', imageRendering: 'pixelated', display: 'block' }} />
+      <div className="cbar-ticks"><span>{hi}</span><span>{lo}</span></div>
+    </div>
+  );
+}
+
+function PanelChrome({ label, sublabel, axisX, axisY, badge, children, colorbar }) {
+  return (
+    <section className="panel">
+      <header className="panel-hd">
+        <div className="panel-hd-l">
+          <span className="panel-num">{label}</span>
+          <span className="panel-title">{sublabel}</span>
+        </div>
+        {badge && <span className="panel-badge">{badge}</span>}
+      </header>
+      <div className="panel-body">
+        <div className="panel-axes">
+          <div className="ax-y">{axisY}</div>
+          <div className="panel-canvas-wrap">{children}</div>
+          {colorbar}
+          <div className="ax-x">{axisX}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RangeAnglePanel({ simRef, cmap }) {
+  const cvRef = useRef(null);
+  const xhairRef = useRef(null);
+
+  useEffect(() => {
+    let raf;
+    const draw = () => {
+      const sim = simRef.current;
+      const canvas = cvRef.current;
+      if (canvas) {
+        if (canvas.width !== N_ANGLE) canvas.width = N_ANGLE;
+        if (canvas.height !== N_RANGE) canvas.height = N_RANGE;
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < sim.raMap.length; i++) { if (sim.raMap[i] < lo) lo = sim.raMap[i]; if (sim.raMap[i] > hi) hi = sim.raMap[i]; }
+        const range = (hi - lo) || 1;
+        const ctx = canvas.getContext('2d');
+        const img = ctx.createImageData(N_ANGLE, N_RANGE);
+        const lut = window.COLORMAPS[cmap];
+        for (let y = 0; y < N_RANGE; y++) {
+          for (let x = 0; x < N_ANGLE; x++) {
+            const v = sim.raMap[y * N_ANGLE + x];
+            const t = Math.max(0, Math.min(1, (v - lo) / range));
+            const c = window.sampleLUT(lut, t);
+            const idx = (y * N_ANGLE + x) * 4;
+            img.data[idx] = c[0]; img.data[idx+1] = c[1]; img.data[idx+2] = c[2]; img.data[idx+3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+      const xh = xhairRef.current;
+      if (xh) {
+        xh.style.setProperty('--xh-x', `${((sim.target.ang + 90) / 180) * 100}%`);
+        xh.style.setProperty('--xh-y', `${(sim.target.r / MAX_RANGE_M) * 100}%`);
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [cmap]);
+
+  return (
+    <PanelChrome
+      label="01" sublabel="Range — Angle  ·  Delay-and-Sum Beamform" badge="4 RX · λ/2 ULA"
+      axisX={<><span>−90°</span><span>−45°</span><span>0°</span><span>+45°</span><span>+90°</span></>}
+      axisY={<><span>{MAX_RANGE_M.toFixed(1)}m</span><span>1.5</span><span>1.0</span><span>0.5</span><span>0</span></>}
+      colorbar={<Colorbar cmap={cmap} lo="-30 dB" hi="0 dB" />}
+    >
+      <canvas ref={cvRef} className="hm" />
+      <div ref={xhairRef} className="xhair"><i /><i /></div>
+      <div className="grid-overlay">
+        {[-60,-30,0,30,60].map(a => (
+          <div key={a} className="gv" style={{ left: `${((a+90)/180)*100}%` }} />
+        ))}
+        {[0.5,1.0,1.5].map(r => (
+          <div key={r} className="gh" style={{ top: `${(r/MAX_RANGE_M)*100}%` }} />
+        ))}
+      </div>
+    </PanelChrome>
+  );
+}
+
+function RangeTimePanel({ simRef, cmap }) {
+  const cvRef = useRef(null);
+  const peakLineRef = useRef(null);
+
+  useEffect(() => {
+    let raf;
+    const draw = () => {
+      const sim = simRef.current;
+      renderScrollingPanel(cvRef.current, sim.rangeHist, N_HIST, N_RANGE, cmap);
+      if (peakLineRef.current) peakLineRef.current.style.top = `${(1 - sim.peakRangeBin / N_RANGE) * 100}%`;
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [cmap]);
+
+  return (
+    <PanelChrome
+      label="02" sublabel="Range — Time  ·  Power (scrolling 5s)" badge="MTI α=0.80"
+      axisX={<><span>−5s</span><span>−4s</span><span>−3s</span><span>−2s</span><span>−1s</span><span>now</span></>}
+      axisY={<><span>{MAX_RANGE_M.toFixed(1)}m</span><span>1.5</span><span>1.0</span><span>0.5</span><span>0</span></>}
+      colorbar={<Colorbar cmap={cmap} lo="−30 dB" hi="+5 dB" />}
+    >
+      <canvas ref={cvRef} className="hm" />
+      <div ref={peakLineRef} className="dash-line" />
+      <div className="grid-overlay">
+        {[1,2,3,4].map(t => <div key={t} className="gv" style={{ left: `${(t/5)*100}%`, opacity: 0.18 }} />)}
+        {[0.5,1.0,1.5].map(r => <div key={r} className="gh" style={{ top: `${(1-r/MAX_RANGE_M)*100}%`, opacity: 0.18 }} />)}
+      </div>
+    </PanelChrome>
+  );
+}
+
+function DopplerTimePanel({ simRef, cmap }) {
+  const cvRef = useRef(null);
+
+  useEffect(() => {
+    let raf;
+    const draw = () => {
+      renderScrollingPanel(cvRef.current, simRef.current.dopplerHist, N_HIST, N_DOPPLER, cmap);
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [cmap]);
+
+  return (
+    <PanelChrome
+      label="03" sublabel={`Doppler — Time  ·  ±${DOPPLER_MAX_HZ} Hz (scrolling 5s)`} badge="64-PT FFT"
+      axisX={<><span>−5s</span><span>−4s</span><span>−3s</span><span>−2s</span><span>−1s</span><span>now</span></>}
+      axisY={<><span>+{DOPPLER_MAX_HZ}</span><span>+125</span><span>0</span><span>−125</span><span>−{DOPPLER_MAX_HZ}</span></>}
+      colorbar={<Colorbar cmap={cmap} lo="−20 dB" hi="+10 dB" />}
+    >
+      <canvas ref={cvRef} className="hm" />
+      <div className="dash-line dash-line-0" style={{ top: '50%' }} />
+      <div className="grid-overlay">
+        {[1,2,3,4].map(t => <div key={t} className="gv" style={{ left: `${(t/5)*100}%`, opacity: 0.18 }} />)}
+        {[-150,150].map(f => (
+          <div key={f} className="gh" style={{ top: `${(1-(f+DOPPLER_MAX_HZ)/(2*DOPPLER_MAX_HZ))*100}%`, opacity: 0.18 }} />
+        ))}
+      </div>
+    </PanelChrome>
+  );
+}
+
+function AttentionPanel({ simRef }) {
+  const [snap, setSnap] = useState({
+    state: 'SITTING STILL', confidence: 0.92, timeline: simRef.current.timeline, stateT: 0,
+  });
+
+  useEffect(() => {
+    let raf;
+    const tick = () => {
+      const sim = simRef.current;
+      setSnap({ state: sim.state, confidence: sim.confidence, timeline: [...sim.timeline], stateT: sim.stateT });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const stateMeta = STATES[snap.state];
+  const dwellSec = (snap.stateT / FPS).toFixed(1);
+  const confPct = Math.round(snap.confidence * 100);
+
+  return (
+    <section className="panel panel-cls">
+      <header className="panel-hd">
+        <div className="panel-hd-l">
+          <span className="panel-num">04</span>
+          <span className="panel-title">Attention State</span>
+        </div>
+        <span className="panel-badge">KNN · k=3 · 6-CLASS</span>
+      </header>
+      <div className="panel-body cls-body">
+        <div className="cls-stage">
+          <div className="cls-ring" style={{ '--c': stateMeta.color }}>
+            <div className="cls-ring-pulse" />
+            <div className="cls-ring-inner">
+              <div className="cls-label" style={{ color: stateMeta.color, fontSize: 'clamp(13px, 10cqi, 22px)' }}>{displayName(snap.state)}</div>
+              <div className="cls-sub">dwell {dwellSec}s · feat Δ{snap.timeline.filter(t => t.state === snap.state).length}/{N_TIMELINE}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="cls-conf">
+          <div className="cls-conf-row">
+            <span>CONFIDENCE</span>
+            <span style={{ color: stateMeta.color }}>{confPct}%</span>
+          </div>
+          <div className="cls-conf-bar">
+            <div className="cls-conf-fill" style={{ width: `${confPct}%`, background: stateMeta.color }} />
+            <div className="cls-conf-thresh" style={{ left: '65%' }}><span>τ</span></div>
+          </div>
+        </div>
+
+        <div className="cls-timeline">
+          <div className="cls-timeline-hd">
+            <span>LAST 30s · PREDICTIONS</span>
+            <span>{N_TIMELINE} blocks · 1.25s/blk</span>
+          </div>
+          <div className="cls-timeline-row">
+            {snap.timeline.map((b, i) => (
+              <div key={i} className={`tl-blk ${b.filled ? '' : 'tl-blk-empty'}`}
+                   style={{
+                     background: b.filled ? STATES[b.state].color : 'transparent',
+                     opacity: b.filled ? (0.35 + 0.65 * b.confidence) : 0.15,
+                   }}
+                   title={b.filled ? `${b.state} ${(b.confidence*100).toFixed(0)}%` : 'pending'} />
+            ))}
+          </div>
+          <div className="cls-timeline-ft">
+            <span>-30s</span><span>-20s</span><span>-10s</span><span>now</span>
+          </div>
+        </div>
+
+        <div className="cls-legend" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 8px' }}>
+          {Object.entries(STATES).map(([k, v]) => (
+            <div key={k} className="cls-leg" style={{ fontSize: '8px' }}>
+              <span className="cls-leg-dot" style={{ background: v.color }} />
+              <span>{displayName(k)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+Object.assign(window, { makeSim, stepSim, FPS, TICK_MS, N_HIST, N_RANGE, N_ANGLE, N_DOPPLER,
+  STATES, MAX_RANGE_M, DOPPLER_MAX_HZ, N_TIMELINE, PRED_PERIOD,
+  PanelChrome, RangeAnglePanel, RangeTimePanel, DopplerTimePanel, AttentionPanel, Colorbar });
+</script>
+
+<!-- ── Dashboard ─────────────────────────────────────────────────────────── -->
+<script type="text/babel">
+const TWEAK_DEFAULTS = {
+  forcedState: "AUTO",
+  raCmap: "inferno",
+  rtCmap: "viridis",
+  dtCmap: "plasma",
+  showGrid: true,
+  showCrosshair: true,
+};
+
+function FPSBar({ fps, frame }) {
+  return (
+    <div className="fps-line">
+      <span className="dot" />
+      <span>DUMMY · SYNTH SOURCE</span>
+      <span className="sep">|</span>
+      <span>FPS <b>{fps.toFixed(1)}</b></span>
+      <span className="sep">|</span>
+      <span>FRAME <b>{frame.toString().padStart(6, '0')}</b></span>
+      <span className="sep">|</span>
+      <span>QUEUE <b>{Math.max(0, Math.round(2 + Math.sin(frame / 30) * 2))}/10</b></span>
+    </div>
+  );
+}
+
+const CHIRP_DICT = { num_rx: 4, num_tx: 3, samples_per_chirp: 256, periodicity: 50.0, chirp_loops: 64, sample_rate: 5e6 };
+
+function formatTime(s) {
+  s = Math.max(0, s);
+  return `${Math.floor(s/60).toString().padStart(2,'0')}:${Math.floor(s%60).toString().padStart(2,'0')}`;
+}
+
+function Dashboard() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const simRef = React.useRef(makeSim());
+  const [snap, setSnap] = React.useState({ fps: 0, frame: 0 });
+  const fpsRef = React.useRef({ frames: 0, last: performance.now(), fps: 0 });
+  const [clock, setClock] = React.useState('');
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const iv = setInterval(() => {
+      if (cancelled) return;
+      stepSim(simRef.current, t.forcedState);
+      const f = fpsRef.current;
+      f.frames += 1;
+      const now = performance.now();
+      if (now - f.last >= 500) { f.fps = (f.frames * 1000) / (now - f.last); f.last = now; f.frames = 0; }
+    }, TICK_MS);
+    const iv2 = setInterval(() => {
+      setSnap({ fps: fpsRef.current.fps, frame: simRef.current.framesProcessed });
+      setClock(new Date().toISOString().slice(11, 19));
+    }, 250);
+    return () => { cancelled = true; clearInterval(iv); clearInterval(iv2); };
+  }, [t.forcedState]);
+
+  const cd = CHIRP_DICT;
+  const gridClass = `dashboard ${t.showGrid ? '' : 'no-grid'} ${t.showCrosshair ? '' : 'no-xhair'}`;
+
+  return (
+    <div className={gridClass}>
+      <header className="topbar">
+        <div className="topbar-l">
+          <div className="logo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="2" fill="currentColor" />
+              <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="1" opacity=".55" />
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1" opacity=".22" />
+              <path d="M12 12 L12 2" stroke="currentColor" strokeWidth="1" />
+            </svg>
+          </div>
+          <div>
+            <div className="title-main">Radar Attention Monitor</div>
+            <div className="title-sub">realtime_dashboard.py · COM-405 · mmWave FMCW</div>
+          </div>
+        </div>
+        <div className="topbar-c">
+          <FPSBar fps={snap.fps} frame={snap.frame} />
+        </div>
+        <div className="topbar-r">
+          <div className="topbar-clock">
+            <span className="topbar-clock-lbl">UTC</span>
+            <span className="topbar-clock-val">{clock}</span>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid">
+        <RangeAnglePanel simRef={simRef} cmap={t.raCmap} />
+        <RangeTimePanel  simRef={simRef} cmap={t.rtCmap} />
+        <DopplerTimePanel simRef={simRef} cmap={t.dtCmap} />
+        <AttentionPanel  simRef={simRef} />
+      </div>
+
+      <footer className="statusbar">
+        <div className="sb-grp">
+          <span className="sb-k">CHIRP CONFIG</span>
+          <span className="sb-v">{cd.num_tx}T × {cd.num_rx}R · {cd.samples_per_chirp} samp · {cd.chirp_loops} loops</span>
+        </div>
+        <span className="sb-sep" />
+        <div className="sb-grp">
+          <span className="sb-k">PERIODICITY</span>
+          <span className="sb-v">{cd.periodicity} ms</span>
+        </div>
+        <span className="sb-sep" />
+        <div className="sb-grp">
+          <span className="sb-k">SAMPLE RATE</span>
+          <span className="sb-v">{(cd.sample_rate / 1e6).toFixed(2)} MS/s</span>
+        </div>
+        <span className="sb-sep" />
+        <div className="sb-grp">
+          <span className="sb-k">RANGE RES</span>
+          <span className="sb-v">{(MAX_RANGE_M / N_RANGE * 100).toFixed(1)} cm</span>
+        </div>
+        <span className="sb-sep" />
+        <div className="sb-grp">
+          <span className="sb-k">MTI α</span>
+          <span className="sb-v">0.80</span>
+        </div>
+        <div className="sb-grow" />
+        <div className="sb-grp sb-grp-r">
+          <span className="sb-k">FRAMES</span>
+          <span className="sb-v">{snap.frame.toLocaleString()}</span>
+        </div>
+        <span className="sb-sep" />
+        <div className="sb-grp sb-grp-r">
+          <span className="sb-k">UPTIME</span>
+          <span className="sb-v">{formatTime(snap.frame / FPS)}</span>
+        </div>
+        <span className="sb-sep" />
+        <div className="sb-grp sb-grp-r">
+          <span className="sb-k">DROPPED</span>
+          <span className="sb-v">0 / {snap.frame.toLocaleString()}</span>
+        </div>
+      </footer>
+
+      <TweaksPanel>
+        <TweakSection label="Force State" />
+        <TweakSelect label="State" value={t.forcedState}
+                     options={['AUTO', ...Object.keys(STATES).map(k => ({ value: k, label: displayName(k) }))]}
+                     onChange={v => setTweak('forcedState', v)} />
+        <TweakSection label="Colormaps" />
+        <TweakSelect label="Range-Angle" value={t.raCmap}
+                     options={['inferno', 'plasma', 'viridis']}
+                     onChange={v => setTweak('raCmap', v)} />
+        <TweakSelect label="Range-Time" value={t.rtCmap}
+                     options={['viridis', 'inferno', 'plasma']}
+                     onChange={v => setTweak('rtCmap', v)} />
+        <TweakSelect label="Doppler-Time" value={t.dtCmap}
+                     options={['plasma', 'viridis', 'inferno']}
+                     onChange={v => setTweak('dtCmap', v)} />
+        <TweakSection label="Overlay" />
+        <TweakToggle label="Grid lines" value={t.showGrid} onChange={v => setTweak('showGrid', v)} />
+        <TweakToggle label="Target crosshair" value={t.showCrosshair} onChange={v => setTweak('showCrosshair', v)} />
+      </TweaksPanel>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Dashboard />);
+</script>
+
+</body>
+</html>

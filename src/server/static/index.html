@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Radar Attention Monitor</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #0a0e1a;
+    color: #e0e6f0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 24px 16px;
+    gap: 20px;
+  }
+
+  /* ── Header ─────────────────────────────────────────────────── */
+  header {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: #8ab4f8;
+    text-transform: uppercase;
+  }
+  #status-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.75rem;
+    color: #7a8aa0;
+  }
+  #status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #3a4a5a;
+    transition: background 0.4s;
+  }
+  #status-dot.connected   { background: #34d399; }
+  #status-dot.connecting  { background: #fbbf24; }
+
+  /* ── Main prediction card ───────────────────────────────────── */
+  #pred-card {
+    width: 100%;
+    max-width: 860px;
+    background: #111827;
+    border: 1px solid #1e2d40;
+    border-radius: 16px;
+    padding: 36px 40px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+  #pred-label {
+    font-size: clamp(2.2rem, 6vw, 4rem);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-align: center;
+    transition: color 0.3s;
+    color: #8ab4f8;
+    min-height: 1.2em;
+  }
+  #conf-bar-wrap {
+    width: 100%;
+    max-width: 480px;
+    background: #1c2533;
+    border-radius: 99px;
+    height: 10px;
+    overflow: hidden;
+  }
+  #conf-bar {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #3b82f6, #34d399);
+    width: 0%;
+    transition: width 0.35s ease;
+  }
+  #conf-text {
+    font-size: 0.95rem;
+    color: #7a8aa0;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── 6-class probability bars ───────────────────────────────── */
+  #probs-section {
+    width: 100%;
+    max-width: 860px;
+    background: #111827;
+    border: 1px solid #1e2d40;
+    border-radius: 16px;
+    padding: 24px 32px;
+  }
+  #probs-section h2 {
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    color: #4a6070;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+  .prob-row {
+    display: grid;
+    grid-template-columns: 130px 1fr 42px;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .prob-row:last-child { margin-bottom: 0; }
+  .prob-name {
+    font-size: 0.82rem;
+    color: #a0b0c0;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    white-space: nowrap;
+  }
+  .prob-track {
+    background: #1c2533;
+    border-radius: 99px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .prob-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: #3b82f6;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+  .prob-pct {
+    font-size: 0.78rem;
+    color: #5a7090;
+    text-align: right;
+  }
+
+  /* ── Timeline strip ─────────────────────────────────────────── */
+  #timeline-section {
+    width: 100%;
+    max-width: 860px;
+    background: #111827;
+    border: 1px solid #1e2d40;
+    border-radius: 16px;
+    padding: 20px 28px;
+  }
+  #timeline-section h2 {
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    color: #4a6070;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  #timeline-strip {
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+    height: 52px;
+  }
+  .tl-cell {
+    flex: 1;
+    border-radius: 4px;
+    background: #1c2533;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+    transition: background 0.25s;
+  }
+  .tl-cell.filled { background: #1e3a5f; }
+  .tl-cell.newest { background: #2563eb; }
+  .tl-label {
+    font-size: 0.5rem;
+    color: #8ab4f8;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-height: 44px;
+    display: none;
+  }
+  .tl-cell.filled .tl-label,
+  .tl-cell.newest .tl-label { display: block; }
+
+  /* ── Footer stats ───────────────────────────────────────────── */
+  #stats-bar {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .stat-chip {
+    background: #111827;
+    border: 1px solid #1e2d40;
+    border-radius: 99px;
+    padding: 6px 18px;
+    font-size: 0.75rem;
+    color: #5a7090;
+    letter-spacing: 0.07em;
+  }
+  .stat-chip span { color: #8ab4f8; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Radar Attention Monitor</h1>
+  <div id="status-pill">
+    <div id="status-dot" class="connecting"></div>
+    <span id="status-text">Connecting…</span>
+  </div>
+</header>
+
+<!-- Main prediction -->
+<div id="pred-card">
+  <div id="pred-label">--</div>
+  <div id="conf-bar-wrap"><div id="conf-bar"></div></div>
+  <div id="conf-text">CONFIDENCE: --%</div>
+</div>
+
+<!-- 6-class probability bars -->
+<div id="probs-section">
+  <h2>Class Probabilities</h2>
+  <div id="prob-rows"></div>
+</div>
+
+<!-- Timeline -->
+<div id="timeline-section">
+  <h2>Timeline</h2>
+  <div id="timeline-strip"></div>
+</div>
+
+<!-- Stats -->
+<div id="stats-bar">
+  <div class="stat-chip">FPS <span id="s-fps">--</span></div>
+  <div class="stat-chip">Frame <span id="s-frame">--</span></div>
+  <div class="stat-chip">Uptime <span id="s-uptime">--</span>s</div>
+  <div class="stat-chip">Queue <span id="s-queue">--</span></div>
+</div>
+
+<script>
+  // ── Config ────────────────────────────────────────────────────
+  const LABELS = [
+    'Sitting Still', 'Writing', 'Hand Rising',
+    'Standing Up', 'Head Nodding', 'Phone',
+  ];
+  const LABEL_COLORS = [
+    '#3b82f6', // blue
+    '#34d399', // green
+    '#f59e0b', // amber
+    '#a78bfa', // purple
+    '#f87171', // red
+    '#38bdf8', // sky
+  ];
+  const EMA_ALPHA    = 0.25;
+  const TIMELINE_LEN = 24;
+
+  // ── Build probability rows ─────────────────────────────────────
+  const probRows = document.getElementById('prob-rows');
+  const fills    = [];
+  const pctEls   = [];
+  LABELS.forEach((name, i) => {
+    const row = document.createElement('div');
+    row.className = 'prob-row';
+    row.innerHTML =
+      '<div class="prob-name">' + name + '</div>' +
+      '<div class="prob-track"><div class="prob-fill" style="background:' + LABEL_COLORS[i] + '"></div></div>' +
+      '<div class="prob-pct">0%</div>';
+    probRows.appendChild(row);
+    fills.push(row.querySelector('.prob-fill'));
+    pctEls.push(row.querySelector('.prob-pct'));
+  });
+
+  // ── Build timeline cells ───────────────────────────────────────
+  const strip = document.getElementById('timeline-strip');
+  const cells = [];
+  for (let i = 0; i < TIMELINE_LEN; i++) {
+    const c = document.createElement('div');
+    c.className = 'tl-cell';
+    c.innerHTML  = '<div class="tl-label"></div>';
+    strip.appendChild(c);
+    cells.push(c);
+  }
+
+  // ── EMA state ─────────────────────────────────────────────────
+  let smoothProbs = new Array(LABELS.length).fill(1 / LABELS.length);
+
+  // ── DOM refs ──────────────────────────────────────────────────
+  const predLabel  = document.getElementById('pred-label');
+  const confBar    = document.getElementById('conf-bar');
+  const confText   = document.getElementById('conf-text');
+  const statusDot  = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+  const sFps    = document.getElementById('s-fps');
+  const sFrame  = document.getElementById('s-frame');
+  const sUptime = document.getElementById('s-uptime');
+  const sQueue  = document.getElementById('s-queue');
+
+  // ── Update UI ──────────────────────────────────────────────────
+  function applyData(d) {
+    // prediction label + color
+    const label = d.label || '--';
+    predLabel.textContent = label;
+    const li = LABELS.findIndex(l =>
+      l.toUpperCase() === label.toUpperCase() ||
+      label.toUpperCase().startsWith(l.toUpperCase().split(' ')[0])
+    );
+    predLabel.style.color = li >= 0 ? LABEL_COLORS[li] : '#8ab4f8';
+
+    // confidence bar
+    const conf = d.confidence || 0;
+    confBar.style.width    = (conf * 100).toFixed(1) + '%';
+    confText.textContent   = 'CONFIDENCE: ' + (conf * 100).toFixed(0) + '%';
+
+    // EMA-smoothed probability bars
+    const rawProbs = (d.probs && d.probs.length === LABELS.length)
+      ? d.probs : new Array(LABELS.length).fill(1 / LABELS.length);
+    for (let i = 0; i < LABELS.length; i++) {
+      smoothProbs[i] = EMA_ALPHA * rawProbs[i] + (1 - EMA_ALPHA) * smoothProbs[i];
+    }
+    const maxP = Math.max(...smoothProbs, 0.001);
+    for (let i = 0; i < LABELS.length; i++) {
+      fills[i].style.width  = (smoothProbs[i] / maxP * 100).toFixed(1) + '%';
+      pctEls[i].textContent = (smoothProbs[i] * 100).toFixed(0) + '%';
+    }
+
+    // timeline
+    if (d.timeline && d.timeline.length) {
+      const tl = d.timeline;
+      tl.forEach((entry, i) => {
+        if (i >= cells.length) return;
+        const c = cells[i];
+        const lbl = c.querySelector('.tl-label');
+        if (entry.filled) {
+          c.className    = 'tl-cell ' + (i === tl.length - 1 ? 'newest' : 'filled');
+          lbl.textContent = entry.state || '';
+        } else {
+          c.className    = 'tl-cell';
+          lbl.textContent = '';
+        }
+      });
+    }
+
+    // stats
+    sFps.textContent    = (d.fps    || 0).toFixed(1);
+    sFrame.textContent  = d.frame   || 0;
+    sUptime.textContent = (d.uptime || 0).toFixed(0);
+    sQueue.textContent  = d.queue_size || 0;
+  }
+
+  // ── WebSocket with auto-reconnect ──────────────────────────────
+  function connect() {
+    const ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = () => {
+      statusDot.className  = 'connected';
+      statusText.textContent = 'Live';
+    };
+    ws.onmessage = ev => {
+      try { applyData(JSON.parse(ev.data)); } catch (_) {}
+    };
+    ws.onclose = ws.onerror = () => {
+      statusDot.className  = 'connecting';
+      statusText.textContent = 'Reconnecting…';
+      setTimeout(connect, 1500);
+    };
+  }
+
+  connect();
+</script>
+</body>
+</html>
